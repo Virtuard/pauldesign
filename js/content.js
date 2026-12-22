@@ -1261,7 +1261,7 @@ const SITE = {
    "ru": "Рассматриваю удалённую работу на полный день, релокацию, контракты и фриланс."
   },
   "email": "kuimovjob@gmail.com",
-  "whatsapp": "",
+  "whatsapp": "+7 985 966 1661",
   "city": {
    "en": "in Bali, Indonesia",
    "ru": "на Бали, Индонезия"
