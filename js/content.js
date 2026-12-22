@@ -6,12 +6,12 @@ const SITE = {
   "ru": "Павел Куимов"
  },
  "title": {
-  "en": "Paul Kuimov, key artist",
-  "ru": "Павел Куимов, кей-артист"
+  "en": "Paul Kuimov, 2D game artist: splash art and key art",
+  "ru": "Павел Куимов, 2D-художник: сплэш-арт и кей-арт для игр"
  },
  "description": {
-  "en": "Paul Kuimov, senior 2D illustrator and key artist. Splash art, key art, characters, weapon skins and store icons for Lineage 2, Aion, Blade & Soul, Point Blank and more.",
-  "ru": "Павел Куимов, senior 2D-иллюстратор и кей-артист. Сплэш-арты, кей-арты, персонажи, скины оружия и иконки для Lineage 2, Aion, Blade & Soul, Point Blank и других игр."
+  "en": "Senior 2D illustrator for games, open to freelance and remote work. Splash art, key art, characters, weapon skins and icons for Lineage 2, Aion, Blade & Soul.",
+  "ru": "Senior 2D-иллюстратор для игр, фриланс и удалённая работа. Сплэш-арт и кей-арт, персонажи, скины оружия и иконки: Lineage 2, Aion, Blade & Soul."
  },
  "intro": {
   "en": "Senior 2D illustrator and key artist with 5+ years in game development. I create splash art, key art, character illustrations and weapon skins for live-service and MMO games.",
@@ -49,8 +49,8 @@ const SITE = {
  ],
  "headings": {
   "work": {
-   "en": "Work",
-   "ru": "Работы"
+   "en": "Game art portfolio",
+   "ru": "Портфолио игрового арта"
   },
   "process": {
    "en": "From sketch to final render",
@@ -1261,6 +1261,7 @@ const SITE = {
    "ru": "Рассматриваю удалённую работу на полный день, релокацию, контракты и фриланс."
   },
   "email": "kuimovjob@gmail.com",
+  "whatsapp": "",
   "city": {
    "en": "in Bali, Indonesia",
    "ru": "на Бали, Индонезия"

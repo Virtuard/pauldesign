@@ -10,20 +10,23 @@ const seen = (el, fn, o) => new IntersectionObserver(es => es.forEach(e => fn(e.
    Inside the admin page's preview the unsaved draft is shown instead, with pictures that are not uploaded yet. */
 let S = SITE, local = {};
 if (/[?&]preview\b/.test(location.search)) try { if (parent !== window && parent.DRAFT) { S = parent.DRAFT; local = parent.LOCAL; } } catch {}
-const pic = p => local[p] || p;
+const pic = p => local[p] || '/' + p;
 const esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 const web = u => /^(https?:|mailto:|tel:)/i.test(u) ? u : 'https://' + u;
 const icon = k => `<svg viewBox="0 0 24 24"><path d="${ICONS[k] || ICONS.link}"/></svg>`;
 
 /* ---------- language ----------
-   A link ending in #ru or ?lang=ru opens in Russian (#en, ?lang=en in English);
-   otherwise the visitor's last choice counts, then the browser language. */
+   English is at /, Russian at /ru/. At / the visitor's last choice counts, then the browser language;
+   search engines always get English there. Old links ending in #ru or ?lang=ru still work. */
 const asked = (location.hash.match(/^#(en|ru)$/) || location.search.match(/[?&]lang=(en|ru)\b/) || [])[1];
 let saved = null; try { saved = localStorage.getItem('lang'); } catch {}
-let lang = asked || (saved === 'ru' || saved === 'en' ? saved : /^ru\b/i.test(navigator.language) ? 'ru' : 'en');
+const bot = /bot|crawl|spider/i.test(navigator.userAgent);
+let lang = asked || (location.pathname.startsWith('/ru/') || !bot && (saved || navigator.language).slice(0, 2).toLowerCase() === 'ru' ? 'ru' : 'en');
+const setAddress = () => { if (S === SITE) history.replaceState(null, '', (lang === 'ru' ? '/ru/' : '/') + (/^#(en|ru)$/.test(location.hash) ? '' : location.hash)); };
+setAddress();
 const t = s => lang === 'ru' ? RU[s] ?? s : s;                       // interface text
 const L = o => o[lang] || o.en;                                       // edited text
-const both = o => [L(o.title), L(o.project)].filter(Boolean).join(', ');
+const both = o => [L(o.title), o.cat && L(S.cats[o.cat]).toLowerCase(), L(o.project)].filter(Boolean).join(', ');
 const redraw = [];                                                    // what to run again when the language changes
 
 const mails = [{ icon: 'mail', url: 'mailto:' + S.contact.email, label: { en: 'Email', ru: 'Почта' } }];
@@ -40,7 +43,7 @@ const fitName = () => {                                               // the nam
   if (w) h1.style.setProperty('--fit', (98.4 / w).toFixed(2));
 };
 const fixed = [...$$('[data-t]').map(el => [el, 'textContent', el.textContent.trim()]),
-  ...$$('[aria-label]:not(#play, #lang button)').map(el => [el, 'ariaLabel', el.ariaLabel])];
+  ...$$('[aria-label]:not(#play, #lang a)').map(el => [el, 'ariaLabel', el.ariaLabel])];
 const setFixed = () => {
   document.documentElement.lang = lang; document.title = L(S.title); $('meta[name=description]').content = L(S.description);
   fixed.forEach(([el, k, s]) => el[k] = t(s));
@@ -49,14 +52,15 @@ const setFixed = () => {
   $$('#links span').forEach((s, i) => s.textContent = L(S.links[i].label));
   $$('#cards article').forEach((a, i) => { const c = S.cards[i]; $('img', a).alt = L(c.alt); $('h3', a).textContent = L(c.title); $('p', a).textContent = L(c.text); });
   $$('#jobs li').forEach((li, i) => { const j = S.jobs[i]; $('time', li).textContent = L(j.time); $('h3', li).textContent = L(j.title); $('p', li).textContent = L(j.text); });
-  $$('#lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === lang));
+  $$('#lang a').forEach(b => b.toggleAttribute('aria-current', b.dataset.l === lang));
   fitName();
 };
 setFixed(); redraw.push(setFixed); document.fonts?.ready.then(fitName); document.fonts?.addEventListener('loadingdone', fitName);
 $('#lang').onclick = e => {
-  const b = e.target.closest('button'); if (!b || b.dataset.l === lang) return;
+  const b = e.target.closest('a'); if (!b || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault(); if (b.dataset.l === lang) return;
   lang = b.dataset.l; try { localStorage.setItem('lang', lang); } catch {}
-  if (asked) history.replaceState(null, '', '#' + lang);
+  setAddress();
   redraw.forEach(f => f());
 };
 
@@ -319,7 +323,16 @@ sea.onpointermove = e => aim = [e.clientX, e.clientY];
 sea.onpointerleave = () => aim = null;
 seen(sea, v => { const start = v && !lit; lit = v; if (start) requestAnimationFrame(shine); });
 
-/* ---------- contacts ---------- */
+/* ---------- contacts ----------
+   The form sends nothing by itself: it opens WhatsApp or the mail app with the message written. */
+const phone = (S.contact.whatsapp || '').replace(/\D/g, '');
+$('#wa').hidden = !phone; $('#wa path').setAttribute('d', ICONS.whatsapp);
+$('#ask').onsubmit = e => {
+  e.preventDefault();
+  const f = e.target.elements, text = [f.text.value.trim(), f.name.value.trim(), 'pauldesign.art'].filter(Boolean).join('\n\n');
+  if (phone && e.submitter?.value !== 'mail') return window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  location.href = `mailto:${S.contact.email}?subject=${encodeURIComponent(t('Message from the website'))}&body=${encodeURIComponent(text.replace(/\n/g, '\r\n'))}`;
+};
 $('#copy').onclick = async e => {
   const b = e.currentTarget;
   try { await navigator.clipboard.writeText(S.contact.email); b.textContent = t('Email copied'); }

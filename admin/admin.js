@@ -215,7 +215,7 @@ const TABS = {
   contact: { name: () => tr('Contacts and links', 'Контакты и ссылки'), draw: () => [
     top(tr('Contacts and links', 'Контакты и ссылки'), tr('The links appear in the left bar and in the contacts section.', 'Ссылки показаны в левой панели и в разделе контактов.'), button(tr('Add link', 'Добавить ссылку'), () => openLink(null, { icon: 'link', url: '', label: both('', '') }), 'main')),
     items(S.links, 'rows', l => ({ svg: l.icon, title: L(l.label), sub: l.url }), openLink),
-    block(tr('Contacts', 'Контакты'), one(tr('Email', 'Почта'), S.contact, 'email', { type: 'email', required: true }), two(tr('Text', 'Текст'), S.contact, 'text', { area: true }),
+    block(tr('Contacts', 'Контакты'), one(tr('Email', 'Почта'), S.contact, 'email', { type: 'email', required: true }), one(tr('WhatsApp number for the contact form, empty = no WhatsApp button', 'Номер WhatsApp для формы, пусто = без кнопки WhatsApp'), S.contact, 'whatsapp', { type: 'tel', placeholder: '+62 812 3456 7890' }), two(tr('Text', 'Текст'), S.contact, 'text', { area: true }),
       two(tr('Place, shown after the clock', 'Место, после часов'), S.contact, 'city'), choose(tr('Time zone of the clock', 'Часовой пояс часов'), S.contact, 'tz', [...new Set([S.contact.tz, ...Intl.supportedValuesOf('timeZone')])].map(z => [z, z.replace(/_/g, ' ')])))] },
   account: { name: () => tr('Email and password', 'Почта и пароль'), draw: () => {
     const o = { now: '', email, next: '', again: '' }, note = el('p', { role: 'status' }), pass = { type: 'password', required: true };
