@@ -98,8 +98,7 @@ main, footer { margin-left: var(--rail); }
 
 /* ---------- intro ---------- */
 .intro { container-type: inline-size; padding: clamp(18px, 2.4vw, 36px) var(--pad) clamp(70px, 9vw, 140px); }
-h1 { font-size: 16vw; font-size: min(22.2cqi, 496px); line-height: .84; text-transform: uppercase; margin-left: -.03em; white-space: nowrap; }
-:lang(ru) h1 { font-size: 13.5vw; font-size: min(18.8cqi, 420px); }
+h1 { --fit: 22.2; font-size: 16vw; font-size: min(calc(var(--fit) * 1cqi), 496px); line-height: .84; text-transform: uppercase; margin-left: -.03em; white-space: nowrap; }
 .fill { max-width: 40ch; margin-top: clamp(28px, 4vw, 60px); font: 700 clamp(32px, 5.2vw, 88px)/1.04 var(--head); text-wrap: pretty; }
 .fill.small { max-width: 62ch; font-size: clamp(27px, 3vw, 44px); line-height: 1.12; margin-block: clamp(56px, 8vw, 120px); }
 .fill i { font-style: normal; white-space: nowrap; transition: opacity .35s; }
@@ -231,4 +230,7 @@ dialog button { position: absolute; }
   .p, .n { top: auto; bottom: 92px; }
   dialog img { padding-inline: 0; }
 }
+/* extra links stay in the contacts section when the bar has no room */
+.social a:nth-child(n+7) { display: none; }
+@media (max-width: 760px) { .social a:nth-child(n+3):not(:last-child) { display: none; } }
 @media (max-width: 360px) { .steps { font-size: 12px; } }

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Site admin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#08080a">
+<link rel="icon" href="../img/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@900&family=Sofia+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<form id="login" class="login" hidden>
+  <img src="../img/mark.svg" alt="" width="56" height="72">
+  <h1></h1>
+  <label><span></span><input name="email" type="email" autocomplete="username" required></label>
+  <label><span></span><input name="password" type="password" autocomplete="current-password" required></label>
+  <p class="error" role="alert"></p>
+  <button class="main" type="submit"></button>
+</form>
+
+<div id="app" hidden>
+  <nav id="nav"></nav>
+  <main id="view" tabindex="-1"></main>
+  <div class="bar" id="bar">
+    <p id="state" role="status"></p>
+    <button id="undo" type="button"></button>
+    <button id="look" type="button"></button>
+    <button id="save" class="main" type="button"></button>
+  </div>
+</div>
+
+<dialog id="edit"><form method="dialog"></form></dialog>
+<dialog id="preview"><header><p></p><button type="button"></button></header><iframe title="Preview"></iframe></dialog>
+
+<script src="../js/icons.js"></script>
+<script src="config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

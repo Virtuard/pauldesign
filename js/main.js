@@ -5,26 +5,54 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const seen = (el, fn, o) => new IntersectionObserver(es => es.forEach(e => fn(e.isIntersecting)), o).observe(el);
 
+/* ---------- content ----------
+   Everything the owner edits is in js/content.js; the fixed words of the interface are in index.html (English) and js/ru.js.
+   Inside the admin page's preview the unsaved draft is shown instead, with pictures that are not uploaded yet. */
+let S = SITE, local = {};
+if (/[?&]preview\b/.test(location.search)) try { if (parent !== window && parent.DRAFT) { S = parent.DRAFT; local = parent.LOCAL; } } catch {}
+const pic = p => local[p] || p;
+const esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+const web = u => /^(https?:|mailto:|tel:)/i.test(u) ? u : 'https://' + u;
+const icon = k => `<svg viewBox="0 0 24 24"><path d="${ICONS[k] || ICONS.link}"/></svg>`;
+
 /* ---------- language ----------
-   English text is in index.html, Russian in js/ru.js. A link ending in #ru or ?lang=ru opens in Russian (#en, ?lang=en in English);
+   A link ending in #ru or ?lang=ru opens in Russian (#en, ?lang=en in English);
    otherwise the visitor's last choice counts, then the browser language. */
 const asked = (location.hash.match(/^#(en|ru)$/) || location.search.match(/[?&]lang=(en|ru)\b/) || [])[1];
 let saved = null; try { saved = localStorage.getItem('lang'); } catch {}
 let lang = asked || (saved === 'ru' || saved === 'en' ? saved : /^ru\b/i.test(navigator.language) ? 'ru' : 'en');
 const t = s => lang === 'ru' ? RU[s] ?? s : s;                       // interface text
-const own = (o, k) => lang === 'ru' && o[k + '_ru'] || o[k];          // artwork title or project
-const both = o => `${own(o, 'title')}, ${own(o, 'project')}`;
+const L = o => o[lang] || o.en;                                       // edited text
+const both = o => [L(o.title), L(o.project)].filter(Boolean).join(', ');
 const redraw = [];                                                    // what to run again when the language changes
-const fixed = [...$$('[data-t]').map(el => [el, 'textContent', el.textContent.trim()]),
-  ...$$('[aria-label]:not(#play, #lang button)').map(el => [el, 'ariaLabel', el.ariaLabel]), ...$$('.cards img').map(el => [el, 'alt', el.alt]),
-  [$('meta[name=description]'), 'content', $('meta[name=description]').content]];
-const pageTitle = document.title;
-const setFixed = () => {
-  document.documentElement.lang = lang; document.title = t(pageTitle);
-  fixed.forEach(([el, k, s]) => el[k] = t(s));
-  $$('#lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === lang));
+
+const mails = [{ icon: 'mail', url: 'mailto:' + S.contact.email, label: { en: 'Email', ru: 'Почта' } }];
+$('#social').innerHTML = [...S.links, ...mails].map((l, i) => `<a style="--i:${i}" href="${esc(web(l.url))}" ${l.icon === 'mail' ? '' : 'target="_blank" rel="noopener"'}><span class="roll">${icon(l.icon)}${icon(l.icon)}</span><b></b></a>`).join('');
+$('#links').innerHTML = S.links.map(l => `<li><a href="${esc(web(l.url))}" target="_blank" rel="noopener">${icon(l.icon)}<span></span><svg><use href="#out"/></svg></a></li>`).join('');
+$('.mail').textContent = S.contact.email; $('.mail').href = 'mailto:' + S.contact.email;
+$('#cards').innerHTML = S.cards.map(c => `<article><figure><img src="${esc(pic(`img/cards/${c.img}.webp`))}" alt="" loading="lazy"></figure><h3></h3><p></p></article>`).join('');
+$('#jobs').innerHTML = S.jobs.map(() => '<li><time></time><h3></h3><p></p></li>').join('');
+
+const h1 = $('h1');
+const fitName = () => {                                               // the name always fills the width of the page
+  h1.style.fontSize = '100px'; const r = document.createRange(); r.selectNodeContents(h1);
+  const w = r.getBoundingClientRect().width / 100; h1.style.fontSize = '';
+  if (w) h1.style.setProperty('--fit', (98.4 / w).toFixed(2));
 };
-setFixed(); redraw.push(setFixed);
+const fixed = [...$$('[data-t]').map(el => [el, 'textContent', el.textContent.trim()]),
+  ...$$('[aria-label]:not(#play, #lang button)').map(el => [el, 'ariaLabel', el.ariaLabel])];
+const setFixed = () => {
+  document.documentElement.lang = lang; document.title = L(S.title); $('meta[name=description]').content = L(S.description);
+  fixed.forEach(([el, k, s]) => el[k] = t(s));
+  $$('[data-c]').forEach(el => el.textContent = L(el.dataset.c.split('.').reduce((o, k) => o[k], S)));
+  $$('#social a').forEach((a, i) => { a.lastElementChild.textContent = a.ariaLabel = L((S.links[i] || mails[0]).label); });
+  $$('#links span').forEach((s, i) => s.textContent = L(S.links[i].label));
+  $$('#cards article').forEach((a, i) => { const c = S.cards[i]; $('img', a).alt = L(c.alt); $('h3', a).textContent = L(c.title); $('p', a).textContent = L(c.text); });
+  $$('#jobs li').forEach((li, i) => { const j = S.jobs[i]; $('time', li).textContent = L(j.time); $('h3', li).textContent = L(j.title); $('p', li).textContent = L(j.text); });
+  $$('#lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === lang));
+  fitName();
+};
+setFixed(); redraw.push(setFixed); document.fonts?.ready.then(fitName); document.fonts?.addEventListener('loadingdone', fitName);
 $('#lang').onclick = e => {
   const b = e.target.closest('button'); if (!b || b.dataset.l === lang) return;
   lang = b.dataset.l; try { localStorage.setItem('lang', lang); } catch {}
@@ -35,19 +63,10 @@ $('#lang').onclick = e => {
 /* ---------- hero slides ----------
    accent = colour the whole site takes while this slide is on screen
    pos    = which part of the picture stays visible when it is cropped */
-const SLIDES = [
-  { id: 'dark-elf',       title: 'Dark Elf', title_ru: 'Тёмная эльфийка',        project: 'Lineage 2 Essence, splash art', project_ru: 'Lineage 2 Essence, сплэш-арт',  accent: '#97a4ff', pos: '22% 20%' },
-  { id: 'yoimia',         title: 'Yoimia', title_ru: 'Ёимия',          project: 'Genshin Impact, fan art', project_ru: 'Genshin Impact, фан-арт',        accent: '#ffb13d', pos: '50% 22%' },
-  { id: 'rose-vain',      title: 'Rose Vain', title_ru: 'Rose Vain',       project: 'Lineage 2, splash art contest', project_ru: 'Lineage 2, конкурс сплэш-артов',  accent: '#ff5f6d', pos: '76% 20%' },
-  { id: 'oketrah',        title: 'Oketrah', title_ru: 'Окетра',         project: '13 Flames, fan art', project_ru: '13 Flames, фан-арт',             accent: '#4fd0d6', pos: '52% 22%' },
-  { id: 'winter-paladin', title: 'Winter paladin', title_ru: 'Зимний паладин',  project: 'Lineage 2, banner', project_ru: 'Lineage 2, баннер',              accent: '#8fccff', pos: '72% 20%' },
-  { id: 'eva-concert',    title: 'Eva project', title_ru: 'Проект Eva',     project: 'Lineage 2, illustration', project_ru: 'Lineage 2, иллюстрация',        accent: '#f6a878', pos: '88% 30%' },
-  { id: 'julia',          title: 'Julia', title_ru: 'Julia',           project: 'Blade & Soul, splash art', project_ru: 'Blade & Soul, сплэш-арт',       accent: '#ff7a5c', pos: '48% 25%' },
-  { id: 'warface-go',     title: 'Loading screen', title_ru: 'Загрузочный экран',  project: 'Warface GO', project_ru: 'Warface GO',                     accent: '#ff9a52', pos: '48% 25%' },
-];
+const SLIDES = S.slides;
 const N = SLIDES.length, hero = $('#top'), track = $('#track'), dots = $('#dots');
 track.innerHTML = [...SLIDES, SLIDES[0]].map((s, i) => `<div class="slide" ${i === N ? 'aria-hidden="true"' : ''}>
-  <img style="--pos:${s.pos}" src="img/hero/${s.id}.webp" srcset="img/hero/${s.id}-m.webp 1300w, img/hero/${s.id}.webp 2400w" sizes="(max-width:760px) 130vh, 100vw"
+  <img style="--pos:${esc(s.pos)}" src="${esc(pic(`img/hero/${s.img}.webp`))}" srcset="${esc(pic(`img/hero/${s.img}-m.webp`))} 1300w, ${esc(pic(`img/hero/${s.img}.webp`))} 2400w" sizes="(max-width:760px) 130vh, 100vw"
   ${i ? 'loading="lazy"' : 'fetchpriority="high"'} draggable="false"></div>`).join('');
 dots.innerHTML = SLIDES.map(() => '<button type="button"><i></i></button>').join('');
 const slides = $$('.slide', track), pics = slides.map(s => $('img', s)), dotBtns = $$('button', dots);
@@ -55,10 +74,10 @@ let now = -1, raf = 0;
 
 const nameSlides = () => {
   pics.forEach((im, k) => im.alt = both(SLIDES[k % N]));
-  dotBtns.forEach((b, k) => b.ariaLabel = `${t('Show')} ${own(SLIDES[k], 'title')}`);
+  dotBtns.forEach((b, k) => b.ariaLabel = `${t('Show')} ${L(SLIDES[k].title)}`);
   if (now < 0) return;
-  $('#cap strong').textContent = own(SLIDES[now], 'title');
-  $('#cap span').textContent = own(SLIDES[now], 'project');
+  $('#cap strong').textContent = L(SLIDES[now].title);
+  $('#cap span').textContent = L(SLIDES[now].project);
 };
 redraw.push(nameSlides);
 const show = i => {
@@ -115,7 +134,7 @@ onTrack();
 
 /* ---------- running strip: speeds up and turns with the page scroll ---------- */
 const strip = $('#strip');
-const setStrip = () => strip.innerHTML = ['Splash art', 'Key art', 'Characters', 'Weapon skins', 'Props', 'Icons'].map(w => `<span>${t(w)}<svg><use href="#mark"/></svg></span>`).join('').repeat(6);
+const setStrip = () => strip.innerHTML = S.strip.map(w => `<span>${esc(L(w))}<svg><use href="#mark"/></svg></span>`).join('').repeat(6);
 setStrip();
 let sx = 0, dir = -1, push = 0, lastY = scrollY, stripOn = true, third = 0;
 const measure = () => third = strip.scrollWidth / 6;
@@ -158,20 +177,20 @@ ticks.forEach(a => seen($(a.hash), v => {
 seen($('#contact'), v => $('.cta').classList.toggle('off', v), { threshold: .25 });
 
 /* ---------- wall of works ---------- */
-const CATS = { all: 'All', key: 'Key art', banner: 'Banners', char: 'Characters', props: 'Props and icons', world: 'Game worlds' };
+const CATS = S.cats, WORKS = S.works;
 const FIRST = 24;
 const wall = $('#wall'), more = $('#more'), chips = $('#chips');
 let cat = 'all', open = false;
-wall.innerHTML = WORKS.map((w, i) => `<a href="img/full/${w.id}.webp" data-i="${i}" style="--r:${(w.w / w.h).toFixed(3)}">
-  <img src="img/thumb/${w.id}.webp" alt="" loading="lazy"><span><strong></strong><em></em></span></a>`).join('');
+wall.innerHTML = WORKS.map((w, i) => `<a href="${esc(pic(`img/full/${w.img}.webp`))}" data-i="${i}" style="--r:${(w.w / w.h).toFixed(3)}">
+  <img src="${esc(pic(`img/thumb/${w.img}.webp`))}" alt="" loading="lazy"><span><strong></strong><em></em></span></a>`).join('');
 const tiles = $$('a', wall);
 const nameTiles = () => tiles.forEach((a, i) => {
   $('img', a).alt = both(WORKS[i]);
-  $('strong', a).textContent = own(WORKS[i], 'title');
-  $('em', a).textContent = own(WORKS[i], 'project');
+  $('strong', a).textContent = L(WORKS[i].title);
+  $('em', a).textContent = L(WORKS[i].project);
 });
 nameTiles();
-const setChips = () => chips.innerHTML = Object.entries(CATS).map(([k, v]) => `<button type="button" data-k="${k}">${t(v)}<small>${k === 'all' ? WORKS.length : WORKS.filter(w => w.cat === k).length}</small></button>`).join('');
+const setChips = () => chips.innerHTML = Object.entries(CATS).filter(([k]) => k === 'all' || WORKS.some(w => w.cat === k)).map(([k, v]) => `<button type="button" data-k="${k}">${esc(L(v))}<small>${k === 'all' ? WORKS.length : WORKS.filter(w => w.cat === k).length}</small></button>`).join('');
 setChips();
 const visible = () => WORKS.map((w, i) => i).filter(i => cat === 'all' || WORKS[i].cat === cat);
 const layout = animate => {
@@ -200,9 +219,9 @@ const box = $('#box'), boxImg = $('#boxImg');
 let at = 0;
 const view = (i, d = 0) => {
   at = i; const w = WORKS[i], list = visible();
-  boxImg.src = `img/full/${w.id}.webp`; boxImg.alt = both(w);
-  $('figcaption strong').textContent = own(w, 'title');
-  $('figcaption span span').textContent = own(w, 'project');
+  boxImg.src = pic(`img/full/${w.img}.webp`); boxImg.alt = both(w);
+  $('figcaption strong').textContent = L(w.title);
+  $('figcaption span span').textContent = L(w.project);
   $('figcaption em').textContent = t('{a} of {n}').replace('{a}', list.indexOf(i) + 1).replace('{n}', list.length);
   if (!calm) boxImg.animate([{ opacity: 0, transform: d ? `translateX(${d * 90}px)` : 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
 };
@@ -222,10 +241,7 @@ box.addEventListener('touchstart', e => tx = e.touches[0].clientX, { passive: tr
 box.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX - tx; if (Math.abs(d) > 50) turn(d < 0 ? 1 : -1); });
 
 /* ---------- sketch to final ---------- */
-const PIECES = [
-  { id: 'oketrah', title: 'Oketrah', steps: ['Line art', 'Background', 'Drapery', 'Flat colour', 'Final render'] },
-  { id: 'dark-elf', title: 'Dark Elf', steps: ['Values', 'Gesture', 'Line art', 'Light and setting', 'Final render'] },
-];
+const PIECES = S.pieces;
 const stage = $('#stage'), scrub = $('#scrub'), steps = $('#steps'), pieces = $('#pieces');
 let layers = [], run = 0, touched = false, piece = 0;
 const paint = v => {
@@ -246,15 +262,15 @@ const glide = (to, ms) => {
 };
 const nameStages = () => {
   const p = PIECES[piece];
-  layers.forEach((im, k) => im.alt = `${t(p.title)}, ${t('stage {n}').replace('{n}', k + 1)}: ${t(p.steps[k])}`);
-  steps.innerHTML = p.steps.map(s => `<button type="button">${t(s)}</button>`).join('');
+  layers.forEach((im, k) => im.alt = `${L(p.title)}, ${t('stage {n}').replace('{n}', k + 1)}: ${L(p.steps[k].label)}`);
+  steps.innerHTML = p.steps.map(s => `<button type="button">${esc(L(s.label))}</button>`).join('');
   $$('button', steps).forEach((b, k) => b.onclick = () => { touched = true; glide(k, 700); });
-  $$('button', pieces).forEach((b, k) => { b.textContent = t(PIECES[k].title); b.setAttribute('aria-pressed', k === piece); });
+  $$('button', pieces).forEach((b, k) => { b.textContent = L(PIECES[k].title); b.setAttribute('aria-pressed', k === piece); });
 };
 const load = (i, v) => {
   const p = PIECES[piece = i];
   $$('img', stage).forEach(im => im.remove());
-  layers = p.steps.map((s, k) => Object.assign(new Image(), { src: `img/process/${p.id}-${k}.webp`, draggable: false }));
+  layers = p.steps.map((s, k) => Object.assign(new Image(), { src: pic(`img/process/${s.img}.webp`), draggable: false }));
   stage.prepend(...layers);
   nameStages();
   paint(v);
@@ -278,8 +294,9 @@ $$('.cards article').forEach(c => {
 
 /* ---------- experience: a picture follows the cursor ---------- */
 const peek = $('#peek');
-if (hover && !calm) $$('#jobs li').forEach(li => {
-  li.onpointerenter = () => { peek.src = `img/thumb/${li.dataset.img}.webp`; peek.classList.add('on'); };
+if (hover && !calm) $$('#jobs li').forEach((li, i) => {
+  if (!S.jobs[i].img) return;
+  li.onpointerenter = () => { peek.src = pic(`img/thumb/${S.jobs[i].img}.webp`); peek.classList.add('on'); };
   li.onpointerleave = () => peek.classList.remove('on');
   li.onpointermove = e => peek.style.transform = `translate(${Math.min(e.clientX + 26, innerWidth - 360)}px,${clamp(e.clientY - 220, 10, innerHeight - 210)}px)`;
 });
@@ -305,11 +322,11 @@ seen(sea, v => { const start = v && !lit; lit = v; if (start) requestAnimationFr
 /* ---------- contacts ---------- */
 $('#copy').onclick = async e => {
   const b = e.currentTarget;
-  try { await navigator.clipboard.writeText('kuimovjob@gmail.com'); b.textContent = t('Email copied'); }
+  try { await navigator.clipboard.writeText(S.contact.email); b.textContent = t('Email copied'); }
   catch { getSelection().selectAllChildren($('.mail')); b.textContent = t('Press Ctrl+C to copy'); }
   setTimeout(() => b.textContent = t('Copy email'), 2400);
 };
-const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' });
+const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: S.contact.tz });
 const tick = () => $('#clock').textContent = time.format(new Date());
 tick(); setInterval(tick, 15000);
 $('#year').textContent = new Date().getFullYear();
